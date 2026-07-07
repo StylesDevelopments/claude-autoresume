@@ -21,8 +21,9 @@ jobs:
       - name: Shell syntax check (bash -n)
         run: |
           for f in agent-autoresume.sh install.sh \
-                   iterm/install-iterm.sh tmux/install-tmux.sh \
-                   tests/test_tmux_integration.sh tests/test_shell_wrap.sh; do
+                   iterm/install-iterm.sh tmux/install-tmux.sh tmux/reap-agent-sessions.sh \
+                   tests/test_tmux_integration.sh tests/test_shell_wrap.sh \
+                   tests/test_reap_agent_sessions.sh; do
             echo "bash -n $f"
             bash -n "$f"
           done
@@ -31,8 +32,9 @@ jobs:
         run: |
           if grep -rnE '\$\{[A-Za-z_]+(\^\^|,,|\^|,)' \
                agent-autoresume.sh install.sh \
-               iterm/install-iterm.sh tmux/install-tmux.sh \
-               tests/test_tmux_integration.sh tests/test_shell_wrap.sh; then
+               iterm/install-iterm.sh tmux/install-tmux.sh tmux/reap-agent-sessions.sh \
+               tests/test_tmux_integration.sh tests/test_shell_wrap.sh \
+               tests/test_reap_agent_sessions.sh; then
             echo "::error::bash-4-only parameter expansion found (breaks macOS bash 3.2)"
             exit 1
           fi
@@ -43,8 +45,9 @@ jobs:
         run: |
           sudo apt-get install -y shellcheck
           shellcheck agent-autoresume.sh install.sh \
-                     iterm/install-iterm.sh tmux/install-tmux.sh \
-                     tests/test_tmux_integration.sh tests/test_shell_wrap.sh
+                     iterm/install-iterm.sh tmux/install-tmux.sh tmux/reap-agent-sessions.sh \
+                     tests/test_tmux_integration.sh tests/test_shell_wrap.sh \
+                     tests/test_reap_agent_sessions.sh
 
       - name: Compile Python
         run: |
@@ -63,6 +66,9 @@ jobs:
 
       - name: "Shell-wrap unit test (zsh)"
         run: bash tests/test_shell_wrap.sh
+
+      - name: "Reaper unit test (tmux)"
+        run: bash tests/test_reap_agent_sessions.sh
 
       - name: "Opt-in shell-wrap installer is idempotent"
         run: |
@@ -90,8 +96,9 @@ jobs:
         run: |
           /bin/bash --version | head -1
           for f in agent-autoresume.sh install.sh \
-                   iterm/install-iterm.sh tmux/install-tmux.sh \
-                   tests/test_tmux_integration.sh tests/test_shell_wrap.sh; do
+                   iterm/install-iterm.sh tmux/install-tmux.sh tmux/reap-agent-sessions.sh \
+                   tests/test_tmux_integration.sh tests/test_shell_wrap.sh \
+                   tests/test_reap_agent_sessions.sh; do
             /bin/bash -n "$f"
           done
           /bin/bash agent-autoresume.sh --version
@@ -113,6 +120,9 @@ jobs:
 
       - name: "Shell-wrap unit test (zsh)"
         run: bash tests/test_shell_wrap.sh
+
+      - name: "Reaper unit test (tmux)"
+        run: bash tests/test_reap_agent_sessions.sh
 
       - name: Generated launchd plist is valid
         run: |

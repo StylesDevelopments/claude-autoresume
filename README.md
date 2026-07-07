@@ -35,7 +35,15 @@ Installs a launchd login agent that runs forever. Just run your agents inside `t
 ```bash
 curl -fsSL https://raw.githubusercontent.com/StylesDevelopments/agent-autoresume/main/tmux/install-tmux.sh | AUTORESUME_WRAP=1 bash
 ```
-The shim passes through unwrapped for non-interactive runs (`-p`, `--version`, `exec`, piped output) and can be skipped per-invocation with `AUTORESUME_NO_WRAP=1`. Remove it by deleting the `source …/shell-wrap.zsh` line from your `~/.zshrc`.
+The shim passes through unwrapped for non-interactive runs (`-p`, `--version`, `exec`, piped I/O) and can be skipped per-invocation with `AUTORESUME_NO_WRAP=1`. Remove it by deleting the `source …/shell-wrap.zsh` line from your `~/.zshrc`.
+
+**Session hygiene.** tmux keeps a detached session alive by design, so a crashed terminal or a closed tab can leave the wrap running headless forever. Each time the shim launches an agent it first reaps any **dead** wraps (agent already exited), and it turns on tmux `allow-passthrough` so the wrapped TUI can still drive your system clipboard. To also clear *live-but-abandoned* wraps — detached, idle, not waiting on a limit — set `AUTORESUME_REAP_ORPHANS=<minutes>` (e.g. `60`). Run the janitor by hand any time:
+```bash
+~/.local/share/agent-autoresume/reap-agent-sessions.sh                     # dry-run
+~/.local/share/agent-autoresume/reap-agent-sessions.sh --apply             # reap dead wraps
+~/.local/share/agent-autoresume/reap-agent-sessions.sh --apply --orphans 60
+```
+**Attached** sessions and any session parked on a **limit banner** are never reaped.
 
 **Headless wrapper** (unattended jobs):
 ```bash
@@ -61,6 +69,7 @@ python3 tests/test_limit_detect.py        # detection + reset-time parsing
 python3 iterm/test_limit_watcher.py       # iTerm soft-wrap + import wiring
 bash    tests/test_tmux_integration.sh    # end-to-end: real tmux pane, real resume
 bash    tests/test_shell_wrap.sh          # opt-in zsh shim: passthrough + quoting (needs zsh)
+bash    tests/test_reap_agent_sessions.sh # reaper: dead/orphan cleanup, safety (needs tmux)
 ```
 CI runs all of the above (plus `bash -n`, `py_compile`, shellcheck) on every push and PR.
 
