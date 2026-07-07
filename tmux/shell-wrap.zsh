@@ -16,7 +16,12 @@
 #
 # Pass-through (NOT wrapped) when tmux can't help or would get in the way:
 #   - already inside tmux ($TMUX set)         - tmux not installed
-#   - stdout is not a TTY (piped / scripted)  - a non-interactive subcommand/flag
+#   - stdout OR stdin is not a TTY            - a non-interactive subcommand/flag
+#     (piped / scripted / heredoc'd)
+#
+# On wrap it also (a) reaps dead/abandoned wraps first so crashed sessions don't
+# pile up, and (b) enables tmux allow-passthrough so the wrapped TUI can drive
+# the system clipboard (OSC 52) instead of tmux swallowing the escapes.
 #
 # Skip once:  AUTORESUME_NO_WRAP=1 claude …
 # Disable:    remove the `source …/shell-wrap.zsh` line from ~/.zshrc
@@ -46,6 +51,22 @@ _autoresume_build_cmd() {
   print -r -- "$out"
 }
 
+# Best-effort cleanup of dead/abandoned wraps before launching a new one, so a
+# crashed terminal's detached session doesn't linger invisibly. No-op if the
+# reaper isn't installed. Zombie-only: it never touches attached or
+# limit-waiting sessions.
+# AUTORESUME_REAP_ORPHANS=<minutes> also reaps OTHER detached sessions idle that
+# long with no limit banner (genuinely abandoned wraps). Unset = dead-pane only.
+_autoresume_reap() {
+  local r="$HOME/.local/share/agent-autoresume/reap-agent-sessions.sh"
+  [[ -x "$r" ]] || return 0
+  if [[ -n "$AUTORESUME_REAP_ORPHANS" ]]; then
+    "$r" --apply --orphans "$AUTORESUME_REAP_ORPHANS" >/dev/null 2>&1
+  else
+    "$r" --apply >/dev/null 2>&1
+  fi
+}
+
 _autoresume_run_in_tmux() {
   emulate -L zsh
   local bin="$1"; shift
@@ -55,12 +76,20 @@ _autoresume_run_in_tmux() {
     return 127
   fi
 
-  if [[ -n "$AUTORESUME_NO_WRAP" || -n "$TMUX" || ! -t 1 ]] \
+  # Don't wrap when tmux can't help: already inside tmux, no tmux, a
+  # non-interactive subcommand/flag, or stdout/stdin isn't a TTY (piped or
+  # scripted — where a tmux TUI would break the pipe).
+  if [[ -n "$AUTORESUME_NO_WRAP" || -n "$TMUX" || ! -t 1 || ! -t 0 ]] \
      || ! command -v tmux >/dev/null 2>&1 \
      || { (( $# )) && _autoresume_is_noninteractive "$@" }; then
     "$real" "$@"
     return
   fi
+
+  # Reap stale wraps, then let the wrapped TUI reach the system clipboard.
+  # allow-passthrough is global (panes inherit it) and idempotent.
+  _autoresume_reap
+  tmux set-option -g allow-passthrough on 2>/dev/null
 
   # Attach-or-create a foreground tmux session running the agent. Named per-shell;
   # it dies with the agent, so the same shell can relaunch cleanly.

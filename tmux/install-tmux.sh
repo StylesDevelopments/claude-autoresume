@@ -77,9 +77,10 @@ install_shell_wrap() {
   fi
 }
 
-get "tmux/tmux-limit-watcher.py" "tmux-limit-watcher.py" "$SHARE/tmux-limit-watcher.py"
-get "limit_detect.py"            "../limit_detect.py"     "$SHARE/limit_detect.py"
-chmod +x "$SHARE/tmux-limit-watcher.py"
+get "tmux/tmux-limit-watcher.py"  "tmux-limit-watcher.py"  "$SHARE/tmux-limit-watcher.py"
+get "limit_detect.py"             "../limit_detect.py"     "$SHARE/limit_detect.py"
+get "tmux/reap-agent-sessions.sh" "reap-agent-sessions.sh" "$SHARE/reap-agent-sessions.sh"
+chmod +x "$SHARE/tmux-limit-watcher.py" "$SHARE/reap-agent-sessions.sh"
 
 # A manual launcher (for one-off / dry-run use). The login agent below is the
 # normal set-and-forget path.
